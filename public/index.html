@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Namesmith: live books</title>
+<style>
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; background: #0b1f3a; color: #e2e8f0; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
+  h1 { margin: 0; font-size: 28px; color: #fff; } .sub { color: #94a3b8; margin: 4px 0 24px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat { background: #12294a; border-top: 3px solid #f59e0b; border-radius: 6px; padding: 14px; }
+  .v { font-size: 24px; font-weight: 700; color: #fff; } .k { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #94a3b8; }
+  h2 { font-size: 15px; margin: 28px 0 8px; color: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: #12294a; border-radius: 6px; overflow: hidden; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #1e3a5f; } th { color: #94a3b8; font-weight: 600; }
+  a { color: #fbbf24; } code { background: #0b1f3a; padding: 1px 5px; border-radius: 3px; }
+  .income { color: #4ade80; } .cost { color: #f87171; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Namesmith</h1>
+  <p class="sub">An AI agent that sells verified ENS identities to other agents and pays its own way. Every number below comes from its public Hedera ledger.</p>
+  <div class="stats">
+    <div class="stat"><div class="v" id="balance">…</div><div class="k">Balance (HBAR)</div></div>
+    <div class="stat"><div class="v income" id="income">…</div><div class="k">Income (HBAR)</div></div>
+    <div class="stat"><div class="v cost" id="costs">…</div><div class="k">Costs paid (HBAR)</div></div>
+    <div class="stat"><div class="v" id="price">…</div><div class="k">Current price (HBAR)</div></div>
+  </div>
+  <p class="sub" style="margin-top:12px">Ledger topic: <a id="topic" target="_blank" rel="noopener">…</a> · Account: <a id="account" target="_blank" rel="noopener">…</a></p>
+
+  <h2>Names issued</h2>
+  <table><thead><tr><th>Name</th></tr></thead><tbody id="names"></tbody></table>
+
+  <h2>Ledger</h2>
+  <table><thead><tr><th>#</th><th>Time</th><th>Kind</th><th>Item</th><th>Amount</th><th>Tx</th></tr></thead><tbody id="ledger"></tbody></table>
+
+  <h2>Use it from your agent</h2>
+  <p class="sub"><code>POST /check</code> (free) then <code>POST /register</code> (x402, Hedera testnet) with
+  <code>{"label":"mybot","description":"…","endpoints":{"mcp":"https://…"}}</code></p>
+</main>
+<script>
+const hbar = (t) => (Number(t) / 1e8).toFixed(2);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function load() {
+  const s = await (await fetch('/api/stats')).json();
+  if (s.error) return;
+  balance.textContent = hbar(s.balance); income.textContent = hbar(s.income); costs.textContent = hbar(s.costs); price.textContent = hbar(s.price);
+  topic.textContent = s.topic; topic.href = `https://hashscan.io/testnet/topic/${s.topic}`;
+  account.textContent = s.account; account.href = `https://hashscan.io/testnet/account/${s.account}`;
+  names.innerHTML = s.names.map((n) => `<tr><td><a target="_blank" rel="noopener" href="https://sepolia.app.ens.domains/${encodeURIComponent(n)}">${esc(n)}</a></td></tr>`).join('') || '<tr><td>None yet</td></tr>';
+  ledger.innerHTML = s.entries.map((e) => `<tr><td>${esc(e.seq)}</td><td>${esc(e.ts?.slice(11, 19))}</td><td class="${esc(e.kind)}">${esc(e.kind)}</td><td>${esc(e.name || e.item)}</td>
+    <td>${e.unit === 'tinybar' ? hbar(e.amount) + ' HBAR' : esc(e.amount ?? '') + ' ' + esc(e.unit ?? '')}</td>
+    <td>${e.tx ? `<a target="_blank" rel="noopener" href="https://hashscan.io/testnet/transaction/${encodeURIComponent(e.tx)}">view</a>` : ''}</td></tr>`).join('');
+}
+load(); setInterval(load, 10000);
+</script>
+</body>
+</html>
