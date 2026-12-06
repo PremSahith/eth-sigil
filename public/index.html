@@ -477,7 +477,10 @@ async function verify(label) {
     box.innerHTML = `<div class="idcard"><div class="top"><span>Agent identity</span><span class="badge">${badge}</span></div>
       ${avatar(out.name)}<div class="nm">${esc(out.name)}</div><dl>${rows}</dl>
       <p style="margin:18px 0 0;font-size:12px"><a style="color:#e8eadd" target="_blank" rel="noopener" href="https://sepolia.app.ens.domains/${encodeURIComponent(out.name)}">View on ENS app ↗</a></p></div>`;
-  } catch (e) { box.innerHTML = `<div class="card"><span class="badge no">error</span> ${esc(e.message)}</div>`; }
+  } catch (e) {
+    box.innerHTML = `<div class="card"><p>${esc(e.message)}</p><button type="button" class="btn ghost">Retry lookup</button></div>`;
+    box.querySelector('button').addEventListener('click', () => verify(label));
+  }
 }
 $('vform').addEventListener('submit', (e) => { e.preventDefault(); openProfile($('vlabel').value); });
 document.addEventListener('click', (e) => {
