@@ -471,8 +471,10 @@ async function verify(label) {
     if (out.error) throw new Error(out.error);
     if (!out.exists) { box.innerHTML = `<div class="card"><span class="badge no">not found</span><p style="margin:10px 0 0">${esc(out.name)} has no Namesmith records. It may be available. <a href="/register?label=${encodeURIComponent(label)}">Register it →</a></p></div>`; return; }
     const rows = Object.entries(out.records).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${/^https:\/\//.test(v) ? `<a style="color:#e8eadd" href="${esc(v)}" target="_blank" rel="noopener nofollow">${esc(v)}</a>` : esc(v)}</dd>`).join('');
-    const owned = /ownership proven/.test(out.records['namesmith:verified'] || '');
-    box.innerHTML = `<div class="idcard"><div class="top"><span>Agent identity</span><span class="badge">${owned ? '✓ ownership proven' : '✓ issued · endpoint was live'}</span></div>
+    const verification = out.records['namesmith:verified'] || '';
+    const badge = /^ownership proven at /.test(verification) ? '✓ ownership proven'
+      : /^endpoints live at /.test(verification) ? 'issued · endpoint was live' : 'issued';
+    box.innerHTML = `<div class="idcard"><div class="top"><span>Agent identity</span><span class="badge">${badge}</span></div>
       ${avatar(out.name)}<div class="nm">${esc(out.name)}</div><dl>${rows}</dl>
       <p style="margin:18px 0 0;font-size:12px"><a style="color:#e8eadd" target="_blank" rel="noopener" href="https://sepolia.app.ens.domains/${encodeURIComponent(out.name)}">View on ENS app ↗</a></p></div>`;
   } catch (e) { box.innerHTML = `<div class="card"><span class="badge no">error</span> ${esc(e.message)}</div>`; }
