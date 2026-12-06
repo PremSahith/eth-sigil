@@ -6,13 +6,13 @@ Another agent pays Namesmith over **x402 on Hedera**. Namesmith checks the reque
 
 ## How it works
 
-1. `POST /check` (free): review a request and see the current price.
+1. `POST /check` (free): review a request and see the current price. Namesmith also checks that **you own each endpoint**: it returns a token, and you serve it at `https://<your-site>/.well-known/namesmith.txt` (one token per line, so one file can hold several names). Tokens are an HMAC of name + site, so a token for one name or site never works for another. Without the file, the request is refused and nothing is charged.
 2. `POST /register` (x402): if the review passes, Namesmith replies `402 Payment Required`. The client pays in HBAR through the Blocky402 facilitator and retries.
 3. Namesmith writes these records for `<label>.namesmith.eth`:
    - `agent-context`: capability summary (ENSIP-26)
    - `agent-endpoint[mcp|a2a|web]`: endpoints (ENSIP-26)
    - `agent-registration[<registry>][<agentId>]`: if the customer supplies it (ENSIP-25)
-   - `namesmith:verified`: when the endpoints were last checked
+   - `namesmith:verified`: when endpoint ownership was proven
 4. The payment settles only if registration succeeds. A failed registration is not charged.
 5. Income, costs (x402 input purchases, LLM tokens) and registrations are posted to HCS.
 6. The price doubles when the balance falls below `LOW_BALANCE_TINYBAR`.
@@ -38,10 +38,10 @@ npm start              # http://localhost:3000 shows the live dashboard
 
 ENS one-time setup: register `ENS_PARENT_NAME` on https://sepolia.app.ens.domains with the `SEPOLIA_PRIVATE_KEY` wallet. Namesmith writes customer names as "subnames as resolver records" on the parent's resolver, so no subregistry per customer is needed. If your resolver is PublicResolverV2 (namehash setters), set `ENS_SETTEXT_MODE=node`.
 
-Test a paid registration from a second Hedera account (`CUSTOMER_*` in `.env`):
+Test a paid registration from a second Hedera account (`CUSTOMER_*` in `.env`). The endpoint must serve its ownership token. Namesmith can host one for itself: set `PUBLIC_URL` (its public https URL) and `SELF_LABELS` (for example `namesmith-demo`), then register that label with `PUBLIC_URL` as the endpoint.
 
 ```bash
-node scripts/customer.js weatherbot https://example.com "Answers weather questions for any city."
+node scripts/customer.js namesmith-demo https://<your-render-url> "Demo agent hosted by Namesmith."
 ```
 
 Run the checks with `npm test`.

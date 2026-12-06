@@ -94,7 +94,12 @@
   .result { margin-top: 18px; border-radius: var(--r); padding: 16px 18px; display: none; }
   .result.ok { display: block; background: var(--green-soft); border: 1px solid #bbf7d0; }
   .result.no { display: block; background: var(--red-soft); border: 1px solid #fecaca; }
+  .result.proof { display: block; background: var(--accent-soft); border: 1px solid #c7d2fe; }
   .result h3 { font-size: 15px; margin-bottom: 4px; }
+  .pstep { display: flex; gap: 10px; margin-top: 12px; font-size: 13.5px; }
+  .pn { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font: 600 11px/22px var(--mono); text-align: center; }
+  .kv { display: flex; align-items: center; gap: 8px; margin-top: 5px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; word-break: break-all; }
+  .copy2 { margin-left: auto; flex: 0 0 auto; background: var(--ink); color: #fff; border: 0; font: 11px var(--mono); padding: 4px 9px; border-radius: 5px; cursor: pointer; }
   .steps { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
   .step { font: 11px var(--mono); padding: 5px 10px; border-radius: 6px; background: #fff; border: 1px solid var(--line); color: var(--muted); }
   .step b { color: var(--accent); }
@@ -208,7 +213,7 @@
             <select id="proto" aria-label="Protocol"><option value="mcp">MCP</option><option value="a2a">A2A</option><option value="web" selected>Web</option></select>
             <input id="url" type="url" placeholder="https://your-agent.example.com" required>
           </div>
-          <div class="hint">Must be public https. Namesmith pings it before issuing the name.</div>
+          <div class="hint">Must be public https. You'll prove you own it with a small file, so nobody can claim a site that isn't theirs.</div>
         </div>
         <button class="btn" id="checkBtn" type="submit">Check &amp; get quote</button>
 
@@ -223,7 +228,7 @@
           <dl>
             <dt>agent-context</dt><dd id="pv-k1">ENSIP-26</dd>
             <dt id="pv-ek">agent-endpoint[web]</dt><dd id="pv-url">https://…</dd>
-            <dt>namesmith:verified</dt><dd>on issue</dd>
+            <dt>namesmith:verified</dt><dd>ownership proof</dd>
             <dt>network</dt><dd>Sepolia · ENSv2</dd>
           </dl>
         </div>
@@ -271,6 +276,7 @@
       <tbody>
         <tr><td><span class="verb">POST</span> <span class="mono">/check</span></td><td>Free</td><td>Reviews a request and returns the current price. Body: <span class="mono">{"label","description","endpoints":{"mcp"|"a2a"|"web": url}}</span></td></tr>
         <tr><td><span class="verb paid">POST</span> <span class="mono">/register</span></td><td id="docPrice">x402</td><td>Same body. Replies <span class="mono">402</span> with payment terms; pay and retry to receive the name and ENS transaction hashes.</td></tr>
+        <tr><td><span class="verb">GET</span> <span class="mono">&lt;your site&gt;/.well-known/namesmith.txt</span></td><td>-</td><td>Ownership proof you host. <span class="mono">/check</span> returns the token to put in it (one line per name). Without it, <span class="mono">/register</span> refuses with no charge.</td></tr>
         <tr><td><span class="verb">GET</span> <span class="mono">/api/name/:label</span></td><td>Free</td><td>Reads a name's ENS records.</td></tr>
         <tr><td><span class="verb">GET</span> <span class="mono">/api/stats</span></td><td>Free</td><td>Treasury, price, income, costs and the full ledger.</td></tr>
       </tbody>
@@ -386,7 +392,18 @@ $('form').addEventListener('submit', async (ev) => {
   try {
     const out = await (await fetch('/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json();
     if (out.error) throw new Error(out.error);
-    if (!out.allow) {
+    const pending = !out.allow && out.proofs?.filter((p) => !p.proven);
+    if (pending?.length) {
+      $('pv-status').textContent = 'prove ownership';
+      r.className = 'result proof';
+      r.innerHTML = `<h3>One step left: prove you own your endpoint</h3>
+        <div class="muted" style="font-size:13px">Anyone can point a name at someone else's site, so Namesmith asks for proof, like domain verification. Nothing has been charged.</div>
+        ${pending.map((p, i) => `<div class="pstep"><span class="pn">1</span><div>Create this file on your server:<div class="kv"><span class="mono">${esc(p.file)}</span></div></div></div>
+        <div class="pstep"><span class="pn">2</span><div>Put this line in it (you can list several names, one per line):
+          <div class="kv"><span class="mono" id="tok${i}">${esc(p.token)}</span><button type="button" class="copy2" data-copy="tok${i}">Copy</button></div></div></div>`).join('')}
+        <div class="pstep"><span class="pn">3</span><div>Click <b>Check &amp; get quote</b> again.</div></div>`;
+      r.querySelectorAll('[data-copy]').forEach((b) => b.onclick = async () => { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); });
+    } else if (!out.allow) {
       r.className = 'result no'; $('pv-status').textContent = 'refused';
       r.innerHTML = `<h3>Refused: no charge</h3><div>${esc(out.reason)}</div>`;
     } else {
@@ -417,7 +434,8 @@ async function verify(label) {
     if (out.error) throw new Error(out.error);
     if (!out.exists) { box.innerHTML = `<div class="card"><span class="badge no">not found</span><p style="margin:10px 0 0">${esc(out.name)} has no Namesmith records. It may be available. <a href="#get">Get it →</a></p></div>`; return; }
     const rows = Object.entries(out.records).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${/^https:\/\//.test(v) ? `<a style="color:#c7d2fe" href="${esc(v)}" target="_blank" rel="noopener nofollow">${esc(v)}</a>` : esc(v)}</dd>`).join('');
-    box.innerHTML = `<div class="idcard"><div class="top"><span>Agent identity</span><span class="badge">✓ verified by Namesmith</span></div>
+    const owned = /ownership proven/.test(out.records['namesmith:verified'] || '');
+    box.innerHTML = `<div class="idcard"><div class="top"><span>Agent identity</span><span class="badge">${owned ? '✓ ownership proven' : '✓ issued · endpoint was live'}</span></div>
       <div class="nm">${esc(out.name)}</div><dl>${rows}</dl>
       <p style="margin:18px 0 0;font-size:12px"><a style="color:#a5b4fc" target="_blank" rel="noopener" href="https://sepolia.app.ens.domains/${encodeURIComponent(out.name)}">View on ENS app ↗</a></p></div>`;
   } catch (e) { box.innerHTML = `<div class="card"><span class="badge no">error</span> ${esc(e.message)}</div>`; }

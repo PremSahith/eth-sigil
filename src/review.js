@@ -1,10 +1,11 @@
-// Decides whether a name request is allowed: rules first, then endpoint check, then optional LLM.
+// Decides whether a name request is allowed: rules, endpoint ownership proof, then optional LLM.
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { createHash, createHmac } from 'node:crypto';
 
 const RESERVED = ['official', 'support', 'admin', 'team', 'verify', 'wallet', 'airdrop', 'claim', 'refund',
   'ens', 'ethereum', 'vitalik', 'uniswap', 'hedera', 'hashgraph', 'coinbase', 'binance', 'metamask', 'openai',
-  'anthropic', 'claude', 'google', 'ethglobal', 'namesmith'];
+  'anthropic', 'claude', 'google', 'ethglobal'];
 
 export function checkLabel(label) {
   if (typeof label !== 'string') return 'label must be a string';
@@ -23,19 +24,47 @@ function isPrivateIp(ip) {
   return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80') || v.startsWith('::ffff:');
 }
 
-// Pings a customer endpoint. Blocks non-https and private addresses so the server can't be used to probe internal hosts.
-export async function pingEndpoint(url) {
+// GET a customer-supplied URL safely: https only, no private/loopback targets, no redirects, 5s timeout, 8 KB body cap.
+export async function safeGet(url) {
   let u;
-  try { u = new URL(url); } catch { return { live: false, reason: 'invalid URL' }; }
-  if (u.protocol !== 'https:') return { live: false, reason: 'endpoint must be https' };
+  try { u = new URL(url); } catch { return { ok: false, reason: 'invalid URL' }; }
+  if (u.protocol !== 'https:') return { ok: false, reason: 'must be https' };
   try {
     const addrs = await dns.lookup(u.hostname, { all: true });
-    if (addrs.some((a) => isPrivateIp(a.address))) return { live: false, reason: 'endpoint resolves to a private address' };
-    const res = await fetch(u, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(5000) });
-    return res.status < 500 ? { live: true } : { live: false, reason: `endpoint returned ${res.status}` };
+    if (addrs.some((a) => isPrivateIp(a.address))) return { ok: false, reason: 'resolves to a private address' };
+    const res = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    let text = '';
+    if (res.body) {
+      const reader = res.body.getReader();
+      for (let n = 0; n < 8192;) { const { done, value } = await reader.read(); if (done) break; text += Buffer.from(value).toString(); n += value.length; }
+      reader.cancel().catch(() => {});
+    }
+    return { ok: res.status >= 200 && res.status < 300, alive: res.status < 500, status: res.status, text };
   } catch (e) {
-    return { live: false, reason: `endpoint unreachable (${e.cause?.code || e.name})` };
+    return { ok: false, reason: `unreachable (${e.cause?.code || e.name})` };
   }
+}
+
+export async function pingEndpoint(url, get = safeGet) {
+  const r = await get(url);
+  if (r.reason) return { live: false, reason: `endpoint ${r.reason}` };
+  return r.alive ? { live: true } : { live: false, reason: `endpoint returned ${r.status}` };
+}
+
+// Ownership proof (like domain verification): the customer serves a per-name token at
+// <endpoint origin>/.well-known/namesmith.txt. Tokens are an HMAC, so nothing needs storing.
+const secret = () => process.env.OWNERSHIP_SECRET || createHash('sha256').update('namesmith-ownership:' + (process.env.HEDERA_PRIVATE_KEY || '')).digest('hex');
+export function proofFor(label, url) {
+  const origin = new URL(url).origin;
+  return { file: `${origin}/.well-known/namesmith.txt`, token: 'namesmith-verify=' + createHmac('sha256', secret()).update(`${label}|${origin}`).digest('hex').slice(0, 32) };
+}
+
+export async function checkOwnership(label, url, get = safeGet) {
+  const p = proofFor(label, url);
+  const r = await get(p.file);
+  if (r.reason) return { ...p, proven: false, reason: `ownership file ${r.reason}` };
+  if (!r.ok) return { ...p, proven: false, reason: `ownership file not found (${p.file} returned ${r.status})` };
+  return r.text.includes(p.token) ? { ...p, proven: true } : { ...p, proven: false, reason: `ownership file at ${p.file} does not contain this name's token` };
 }
 
 // Optional LLM review. Without LLM_API_KEY it falls back to the description as-is.
@@ -59,7 +88,7 @@ async function llmReview({ label, description }) {
   return { allow: !!json.allow, reason: json.reason, context: String(json.context || description).slice(0, 500), usage: data.usage };
 }
 
-export async function review(body) {
+export async function review(body, get = safeGet) {
   const { label, description, endpoints } = body || {};
   const labelErr = checkLabel(label);
   if (labelErr) return { allow: false, reason: labelErr };
@@ -68,11 +97,17 @@ export async function review(body) {
   const entries = Object.entries(endpoints).filter(([p]) => ['mcp', 'a2a', 'web'].includes(p));
   if (!entries.length) return { allow: false, reason: 'give at least one endpoint: mcp, a2a or web' };
 
-  const pings = await Promise.all(entries.map(async ([p, url]) => [p, url, await pingEndpoint(url)]));
-  const dead = pings.find(([, , r]) => !r.live);
-  if (dead) return { allow: false, reason: `${dead[0]} ${dead[2].reason}` };
+  const pings = await Promise.all(entries.map(async ([p, url]) => [p, await pingEndpoint(url, get)]));
+  const dead = pings.find(([, r]) => !r.live);
+  if (dead) return { allow: false, reason: `${dead[0]} ${dead[1].reason}` };
+
+  // One proof per origin: a customer proves each site it lists.
+  const origins = [...new Map(entries.map(([, url]) => [new URL(url).origin, url])).values()];
+  const proofs = await Promise.all(origins.map((url) => checkOwnership(label, url, get)));
+  const missing = proofs.find((p) => !p.proven);
+  if (missing) return { allow: false, reason: missing.reason, proofs: proofs.map(({ file, token, proven }) => ({ file, token, proven })) };
 
   const ai = await llmReview({ label, description });
   if (!ai.allow) return { allow: false, reason: ai.reason || 'refused by AI review', usage: ai.usage };
-  return { allow: true, context: ai.context, endpoints: Object.fromEntries(entries), usage: ai.usage };
+  return { allow: true, context: ai.context, endpoints: Object.fromEntries(entries), usage: ai.usage, proofs: proofs.map(({ file, proven }) => ({ file, proven })) };
 }

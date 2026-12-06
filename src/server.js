@@ -7,7 +7,7 @@ import { ExactHederaScheme as ServerScheme } from '@x402/hedera/exact/server';
 import { ExactHederaScheme as ClientScheme } from '@x402/hedera/exact/client';
 import { createClientHederaSigner, PrivateKey } from '@x402/hedera';
 import { wrapFetchWithPayment, x402Client, decodePaymentResponseHeader } from '@x402/fetch';
-import { review } from './review.js';
+import { review, proofFor } from './review.js';
 import { record, readLedger, balanceTinybar } from './ledger.js';
 import { writeRecords, isTaken, fullName, getText } from './ens.js';
 
@@ -65,11 +65,19 @@ async function runReview(body) {
     const r = await review(body);
     if (r.allow && (await isTaken(body.label))) Object.assign(r, { allow: false, reason: `${fullName(body.label)} is already taken` });
     if (r.usage) record({ kind: 'cost', item: 'llm', amount: r.usage.input_tokens + r.usage.output_tokens, unit: 'tokens' }).catch(() => {});
+    if (!r.allow) return r; // don't cache refusals: the customer may add their proof file and retry
     reviews.set(key, r);
     if (reviews.size > 500) reviews.delete(reviews.keys().next().value);
   }
   return reviews.get(key);
 }
+
+// Namesmith's own proof file, so it can register names for agents hosted on its own site (PUBLIC_URL).
+app.get('/.well-known/namesmith.txt', (_req, res) => {
+  const labels = (process.env.SELF_LABELS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!process.env.PUBLIC_URL || !labels.length) return res.status(404).send('not configured');
+  res.type('text/plain').send(labels.map((l) => proofFor(l, process.env.PUBLIC_URL).token).join('\n') + '\n');
+});
 
 app.post('/check', async (req, res) => {
   try { const r = await runReview(req.body); res.json({ ...r, usage: undefined, price: { amount: currentPrice().toString(), asset: 'HBAR (tinybar)' } }); }
@@ -98,7 +106,7 @@ app.post('/register', async (req, res) => {
   const r = req.review;
   try {
     await buyInput(label).catch((e) => console.warn('input purchase failed', e.message));
-    const records = { 'agent-context': r.context, 'namesmith:verified': `endpoints live at ${new Date().toISOString()}` };
+    const records = { 'agent-context': r.context, 'namesmith:verified': `ownership proven at ${new Date().toISOString()} via /.well-known/namesmith.txt` };
     for (const [p, url] of Object.entries(r.endpoints)) records[`agent-endpoint[${p}]`] = url;
     // ENSIP-25: customer supplies the key built from the ERC-7930 registry address and agent id.
     if (typeof registration === 'string' && REG_KEY.test(registration)) records[registration] = '1';
