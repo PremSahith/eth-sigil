@@ -1,5 +1,10 @@
 const path = location.pathname.replace(/\/$/, '') || '/';
-const profile = path.startsWith('/name/') ? decodeURIComponent(path.slice(6)) : '';
+let profile = '';
+if (path.startsWith('/name/')) {
+  const encodedLabel = path.slice(6);
+  try { profile = decodeURIComponent(encodedLabel); }
+  catch { profile = encodedLabel; }
+}
 const views = {'/':['top','process','homeLinks'], '/verify':['verify'], '/pricing':['pricing'], '/ownership':['ownership'], '/faq':['faq'], '/register':['get'], '/explore':['directory'], '/ledger':['ledger'], '/docs':['docs'], '/about':['about']};
 const visible = profile ? ['verify'] : views[path] || views['/'];
 for (const id of ['top','process','get','verify','directory','ledger','docs','about','homeLinks','pricing','ownership','faq']) $(id).hidden = !visible.includes(id);
