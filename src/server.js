@@ -9,7 +9,7 @@ import { createClientHederaSigner, PrivateKey } from '@x402/hedera';
 import { wrapFetchWithPayment, x402Client, decodePaymentResponseHeader } from '@x402/fetch';
 import { review } from './review.js';
 import { record, readLedger, balanceTinybar } from './ledger.js';
-import { writeRecords, isTaken, fullName } from './ens.js';
+import { writeRecords, isTaken, fullName, getText } from './ens.js';
 
 const required = ['HEDERA_ACCOUNT_ID', 'HEDERA_PRIVATE_KEY', 'HEDERA_TOPIC_ID', 'SEPOLIA_RPC_URL', 'SEPOLIA_PRIVATE_KEY', 'ENS_PARENT_NAME'];
 const missing = required.filter((k) => !process.env[k]);
@@ -109,6 +109,19 @@ app.post('/register', async (req, res) => {
     console.error('register failed', e);
     res.status(500).json({ error: 'registration failed, you were not charged', detail: e.message }); // 5xx => payment is not settled
   }
+});
+
+// Public lookup: lets anyone (human or agent) verify a Namesmith-issued identity.
+const LOOKUP_KEYS = ['agent-context', 'agent-endpoint[mcp]', 'agent-endpoint[a2a]', 'agent-endpoint[web]', 'namesmith:verified'];
+app.get('/api/name/:label', async (req, res) => {
+  const { label } = req.params;
+  if (!/^[a-z0-9-]{1,63}$/.test(label)) return res.status(400).json({ error: 'invalid label' });
+  try {
+    const name = fullName(label);
+    const values = await Promise.all(LOOKUP_KEYS.map((k) => getText(name, k)));
+    const records = Object.fromEntries(LOOKUP_KEYS.map((k, i) => [k, values[i]]).filter(([, v]) => v));
+    res.json({ name, exists: Object.keys(records).length > 0, records });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/stats', async (_req, res) => {

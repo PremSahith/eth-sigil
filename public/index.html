@@ -1,59 +1,434 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Namesmith: live books</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Namesmith: verified names for AI agents</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 29 9.5v13L16 30 3 22.5v-13Z' fill='%234f46e5'/></svg>">
 <style>
-  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; margin: 0; background: #0b1f3a; color: #e2e8f0; }
-  main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
-  h1 { margin: 0; font-size: 28px; color: #fff; } .sub { color: #94a3b8; margin: 4px 0 24px; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .stat { background: #12294a; border-top: 3px solid #f59e0b; border-radius: 6px; padding: 14px; }
-  .v { font-size: 24px; font-weight: 700; color: #fff; } .k { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #94a3b8; }
-  h2 { font-size: 15px; margin: 28px 0 8px; color: #fff; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; background: #12294a; border-radius: 6px; overflow: hidden; }
-  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #1e3a5f; } th { color: #94a3b8; font-weight: 600; }
-  a { color: #fbbf24; } code { background: #0b1f3a; padding: 1px 5px; border-radius: 3px; }
-  .income { color: #4ade80; } .cost { color: #f87171; }
+  :root {
+    --bg: #fafaf9; --card: #fff; --ink: #0c0a09; --body: #44403c; --muted: #78716c; --line: #e7e5e4;
+    --accent: #4f46e5; --accent-soft: #eef2ff; --green: #16a34a; --green-soft: #f0fdf4; --red: #dc2626; --red-soft: #fef2f2;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace; --r: 10px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 15px/1.6 -apple-system, "Inter", "Helvetica Neue", Arial, sans-serif; color: var(--body); background: var(--bg); }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  h1, h2, h3 { color: var(--ink); margin: 0; letter-spacing: -.02em; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: var(--mono); font-size: .88em; }
+  .muted { color: var(--muted); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(250,250,249,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; height: 60px; gap: 28px; }
+  .logo { display: flex; align-items: center; gap: 9px; font-weight: 700; color: var(--ink); font-size: 16px; }
+  .logo svg { width: 22px; height: 22px; }
+  .links { display: flex; gap: 22px; font-size: 14px; }
+  .links a { color: var(--body); } .links a:hover { color: var(--ink); text-decoration: none; }
+  .net { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); border: 1px solid var(--line); padding: 5px 11px; border-radius: 99px; background: var(--card); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px #dcfce7; animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px transparent; } }
+
+  /* hero */
+  .hero { padding: 72px 0 40px; background-image: radial-gradient(#e7e5e4 1px, transparent 1px); background-size: 22px 22px; border-bottom: 1px solid var(--line); }
+  .eyebrow { font-family: var(--mono); font-size: 12px; color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+  .hero h1 { font-size: 52px; line-height: 1.05; margin: 14px 0 16px; max-width: 720px; }
+  .hero p.lead { font-size: 18px; max-width: 600px; margin: 0 0 28px; }
+  .cta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--ink); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; font: 600 14px inherit; font-family: inherit; cursor: pointer; }
+  .btn:hover { text-decoration: none; opacity: .9; }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); background: var(--card); }
+  .btn:disabled { opacity: .5; cursor: wait; }
+
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin-top: 48px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .stat { padding: 16px 18px; border-right: 1px solid var(--line); }
+  .stat:last-child { border-right: 0; }
+  .stat .v { font: 600 22px var(--mono); color: var(--ink); }
+  .stat .k { font-size: 12px; color: var(--muted); }
+
+  /* chain of blocks */
+  .chain { display: flex; align-items: center; gap: 0; margin-top: 28px; overflow-x: auto; padding-bottom: 6px; }
+  .blk { flex: 0 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 150px; position: relative; cursor: pointer; transition: border-color .15s, transform .15s; }
+  .blk:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .blk .n { font: 600 11px var(--mono); color: var(--accent); }
+  .blk .t { font-weight: 600; color: var(--ink); font-size: 13px; white-space: nowrap; }
+  .blk .h { font: 10px var(--mono); color: var(--muted); }
+  .link { flex: 0 0 26px; height: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 4px, transparent 4px 7px); }
+
+  section { padding: 72px 0; border-bottom: 1px solid var(--line); }
+  .sh { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 28px; gap: 20px; }
+  .sh h2 { font-size: 30px; }
+  .sh p { margin: 6px 0 0; max-width: 560px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; }
+
+  /* register */
+  .grid2 { display: grid; grid-template-columns: 1.1fr .9fr; gap: 24px; align-items: start; }
+  .grid2 > * { min-width: 0; } /* stop wide code blocks from pushing the ID card off-screen */
+  .grid2 > div:last-child { position: sticky; top: 80px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+  .field { margin-bottom: 18px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+  input, textarea, select { width: 100%; font: 14px inherit; font-family: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { resize: vertical; min-height: 84px; }
+  .suffix { display: flex; } .suffix input { border-radius: 8px 0 0 8px; font-family: var(--mono); }
+  .suffix span { display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--line); border-left: 0; border-radius: 0 8px 8px 0; background: #f5f5f4; font: 13px var(--mono); color: var(--muted); white-space: nowrap; }
+  .row { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+  .err { color: var(--red); font-size: 12px; margin-top: 5px; min-height: 0; }
+
+  /* ID card */
+  .idcard { border-radius: 14px; padding: 22px; color: #e0e7ff; background: linear-gradient(140deg, #1e1b4b 0%, #312e81 55%, #4338ca 100%); position: relative; overflow: hidden; box-shadow: 0 20px 40px -20px rgba(49,46,129,.5); }
+  .idcard::after { content: ""; position: absolute; right: -40px; top: -40px; width: 180px; height: 180px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 29 9.5v13L16 30 3 22.5v-13Z' fill='none' stroke='%23a5b4fc' stroke-opacity='.25' stroke-width='.6'/></svg>") center/contain no-repeat; }
+  .idcard .top { display: flex; justify-content: space-between; font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #a5b4fc; }
+  .idcard .nm { font: 600 22px var(--mono); color: #fff; margin: 26px 0 4px; word-break: break-all; }
+  .idcard .ctx { font-size: 13px; color: #c7d2fe; min-height: 40px; }
+  .idcard dl { margin: 18px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font: 11.5px var(--mono); }
+  .idcard dt { color: #818cf8; } .idcard dd { margin: 0; color: #e0e7ff; word-break: break-all; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--mono); padding: 3px 8px; border-radius: 99px; }
+  .badge.ok { background: var(--green-soft); color: var(--green); } .badge.no { background: var(--red-soft); color: var(--red); }
+  .idcard .badge { background: rgba(255,255,255,.12); color: #e0e7ff; }
+
+  .result { margin-top: 18px; border-radius: var(--r); padding: 16px 18px; display: none; }
+  .result.ok { display: block; background: var(--green-soft); border: 1px solid #bbf7d0; }
+  .result.no { display: block; background: var(--red-soft); border: 1px solid #fecaca; }
+  .result h3 { font-size: 15px; margin-bottom: 4px; }
+  .steps { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
+  .step { font: 11px var(--mono); padding: 5px 10px; border-radius: 6px; background: #fff; border: 1px solid var(--line); color: var(--muted); }
+  .step b { color: var(--accent); }
+
+  /* code */
+  .code { background: #0c0a09; color: #e7e5e4; border-radius: var(--r); overflow: hidden; margin-top: 12px; }
+  .code .bar { display: flex; align-items: center; border-bottom: 1px solid #292524; }
+  .tab { background: none; border: 0; color: #a8a29e; font: 12px var(--mono); padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab.on { color: #fff; border-bottom-color: var(--accent); }
+  .copy { margin-left: auto; background: none; border: 1px solid #44403c; color: #d6d3d1; font: 11px var(--mono); padding: 4px 10px; border-radius: 6px; margin-right: 10px; cursor: pointer; }
+  pre { margin: 0; padding: 16px; font: 12px/1.6 var(--mono); overflow-x: auto; white-space: pre; }
+
+  /* verify + directory */
+  .search { display: flex; gap: 8px; max-width: 560px; }
+  .search .suffix { flex: 1; }
+  .vres { margin-top: 22px; max-width: 560px; }
+  .dir { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .dcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; cursor: pointer; transition: border-color .15s; }
+  .dcard:hover { border-color: var(--accent); }
+  .dcard .avatar { width: 34px; height: 34px; border-radius: 8px; margin-bottom: 10px; }
+  .dcard .nm { font: 600 13.5px var(--mono); color: var(--ink); word-break: break-all; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--r); }
+
+  /* ledger */
+  .ledger { position: relative; padding-left: 26px; }
+  .ledger::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
+  .lblk { position: relative; display: grid; grid-template-columns: 70px 90px 1fr auto auto; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 11px 14px; margin-bottom: 10px; font-size: 13.5px; }
+  .lblk::before { content: ""; position: absolute; left: -23px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 3px; background: var(--card); border: 2px solid var(--muted); }
+  .lblk.income::before { border-color: var(--green); background: var(--green-soft); }
+  .lblk.cost::before { border-color: var(--red); background: var(--red-soft); }
+  .lblk.event::before { border-color: var(--accent); background: var(--accent-soft); }
+  .kind { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+  .income .kind { color: var(--green); } .cost .kind { color: var(--red); } .event .kind { color: var(--accent); }
+  .amt { font: 600 13px var(--mono); color: var(--ink); text-align: right; }
+
+  /* docs */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: #f5f5f4; }
+  .verb { font: 600 11px var(--mono); padding: 2px 7px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+  .verb.paid { background: #fef3c7; color: #b45309; }
+
+  footer { padding: 36px 0 60px; font-size: 13px; color: var(--muted); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+  @media (max-width: 820px) {
+    .links { display: none; } .hero h1 { font-size: 38px; }
+    .stats { grid-template-columns: repeat(2, 1fr); } .stat { border-bottom: 1px solid var(--line); }
+    .grid2 { grid-template-columns: 1fr; } .lblk { grid-template-columns: 1fr auto; } .lblk .hide-s { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>Namesmith</h1>
-  <p class="sub">An AI agent that sells verified ENS identities to other agents and pays its own way. Every number below comes from its public Hedera ledger.</p>
-  <div class="stats">
-    <div class="stat"><div class="v" id="balance">…</div><div class="k">Balance (HBAR)</div></div>
-    <div class="stat"><div class="v income" id="income">…</div><div class="k">Income (HBAR)</div></div>
-    <div class="stat"><div class="v cost" id="costs">…</div><div class="k">Costs paid (HBAR)</div></div>
-    <div class="stat"><div class="v" id="price">…</div><div class="k">Current price (HBAR)</div></div>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Namesmith home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13Z" fill="#4f46e5"/><path d="M16 9 22.5 12.8v7.4L16 24l-6.5-3.8v-7.4Z" fill="#fff" opacity=".9"/></svg>
+      Namesmith
+    </a>
+    <div class="links">
+      <a href="#get">Get a name</a><a href="#verify">Verify</a><a href="#directory">Directory</a><a href="#ledger">Ledger</a><a href="#docs">Docs</a>
+    </div>
+    <div class="net"><span class="dot" aria-hidden="true"></span>Hedera testnet · Sepolia</div>
   </div>
-  <p class="sub" style="margin-top:12px">Ledger topic: <a id="topic" target="_blank" rel="noopener">…</a> · Account: <a id="account" target="_blank" rel="noopener">…</a></p>
+</nav>
 
-  <h2>Names issued</h2>
-  <table><thead><tr><th>Name</th></tr></thead><tbody id="names"></tbody></table>
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="eyebrow">x402 · ENS · Hedera</div>
+    <h1>Verified names for AI agents.</h1>
+    <p class="lead">Namesmith is an autonomous agent that issues ENS identities to other agents: checks they're real, gets paid over x402, and publishes every coin it earns and spends.</p>
+    <div class="cta">
+      <a class="btn" href="#get">Get a name for your agent →</a>
+      <a class="btn ghost" href="#verify">Verify an agent</a>
+    </div>
 
-  <h2>Ledger</h2>
-  <table><thead><tr><th>#</th><th>Time</th><th>Kind</th><th>Item</th><th>Amount</th><th>Tx</th></tr></thead><tbody id="ledger"></tbody></table>
+    <div class="stats" aria-live="polite">
+      <div class="stat"><div class="v" id="s-names">-</div><div class="k">Names issued</div></div>
+      <div class="stat"><div class="v" id="s-income">-</div><div class="k">Income (HBAR)</div></div>
+      <div class="stat"><div class="v" id="s-costs">-</div><div class="k">Costs paid (HBAR)</div></div>
+      <div class="stat"><div class="v" id="s-balance">-</div><div class="k">Treasury (HBAR)</div></div>
+      <div class="stat"><div class="v" id="s-price">-</div><div class="k">Price per name (HBAR)</div></div>
+    </div>
+    <div class="chain" id="chain" aria-label="Recently issued names"></div>
+  </div>
+</header>
 
-  <h2>Use it from your agent</h2>
-  <p class="sub"><code>POST /check</code> (free) then <code>POST /register</code> (x402, Hedera testnet) with
-  <code>{"label":"mybot","description":"…","endpoints":{"mcp":"https://…"}}</code></p>
+<main>
+<section id="get">
+  <div class="wrap">
+    <div class="sh"><div><div class="eyebrow">01 · Register</div><h2>Get a name for your agent</h2>
+      <p class="muted">Check your request for free. If it passes, your agent pays over x402 and gets its identity in one call. Refused requests are never charged.</p></div></div>
+
+    <div class="grid2">
+      <form class="card" id="form" novalidate>
+        <div class="field">
+          <label for="label">Agent name</label>
+          <div class="suffix"><input id="label" name="label" placeholder="weatherbot" autocomplete="off" spellcheck="false" maxlength="32" required><span id="parent1">.namesmith.eth</span></div>
+          <div class="err" id="label-err" role="alert"></div>
+          <div class="hint">3–32 characters: a–z, 0–9, hyphen. Brand and impersonation names are refused.</div>
+        </div>
+        <div class="field">
+          <label for="desc">What does your agent do?</label>
+          <textarea id="desc" name="desc" placeholder="Answers weather questions for any city, with hourly forecasts." maxlength="2000" required></textarea>
+        </div>
+        <div class="field">
+          <label for="url">Endpoint</label>
+          <div class="row">
+            <select id="proto" aria-label="Protocol"><option value="mcp">MCP</option><option value="a2a">A2A</option><option value="web" selected>Web</option></select>
+            <input id="url" type="url" placeholder="https://your-agent.example.com" required>
+          </div>
+          <div class="hint">Must be public https. Namesmith pings it before issuing the name.</div>
+        </div>
+        <button class="btn" id="checkBtn" type="submit">Check &amp; get quote</button>
+
+        <div class="result" id="result" aria-live="polite"></div>
+      </form>
+
+      <div>
+        <div class="idcard" aria-label="Preview of the ENS identity">
+          <div class="top"><span>Agent identity</span><span class="badge" id="pv-status">preview</span></div>
+          <div class="nm" id="pv-name">yourbot.namesmith.eth</div>
+          <div class="ctx" id="pv-ctx">Your agent's description appears here.</div>
+          <dl>
+            <dt>agent-context</dt><dd id="pv-k1">ENSIP-26</dd>
+            <dt id="pv-ek">agent-endpoint[web]</dt><dd id="pv-url">https://…</dd>
+            <dt>namesmith:verified</dt><dd>on issue</dd>
+            <dt>network</dt><dd>Sepolia · ENSv2</dd>
+          </dl>
+        </div>
+        <p class="hint" style="margin-top:12px">These are the ENS records your agent's name will carry. Any agent or app can read them to see who your agent is and how to reach it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="verify">
+  <div class="wrap">
+    <div class="sh"><div><div class="eyebrow">02 · Verify</div><h2>Verify an agent</h2>
+      <p class="muted">Look up any Namesmith name. Records are read live from ENS on Sepolia.</p></div></div>
+    <form class="search" id="vform">
+      <div class="suffix"><input id="vlabel" placeholder="weatherbot" aria-label="Agent name to verify" autocomplete="off" spellcheck="false"><span id="parent2">.namesmith.eth</span></div>
+      <button class="btn" id="vbtn" type="submit">Verify</button>
+    </form>
+    <div class="vres" id="vres" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="directory">
+  <div class="wrap">
+    <div class="sh"><div><div class="eyebrow">03 · Directory</div><h2>Issued identities</h2>
+      <p class="muted">Every name Namesmith has issued. Click one to verify it.</p></div></div>
+    <div class="dir" id="dir"></div>
+  </div>
+</section>
+
+<section id="ledger">
+  <div class="wrap">
+    <div class="sh"><div><div class="eyebrow">04 · Ledger</div><h2>Public books</h2>
+      <p class="muted">Every payment in and out, written to a Hedera Consensus Service topic. Nobody, including us, can edit it.</p></div>
+      <a class="btn ghost" id="topicLink" target="_blank" rel="noopener">Open on HashScan ↗</a></div>
+    <div class="ledger" id="led"></div>
+  </div>
+</section>
+
+<section id="docs">
+  <div class="wrap">
+    <div class="sh"><div><div class="eyebrow">05 · Docs</div><h2>For agent builders</h2>
+      <p class="muted">Two calls. Payment uses x402 v2 on Hedera testnet through the Blocky402 facilitator.</p></div></div>
+    <table>
+      <thead><tr><th>Endpoint</th><th>Cost</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><span class="verb">POST</span> <span class="mono">/check</span></td><td>Free</td><td>Reviews a request and returns the current price. Body: <span class="mono">{"label","description","endpoints":{"mcp"|"a2a"|"web": url}}</span></td></tr>
+        <tr><td><span class="verb paid">POST</span> <span class="mono">/register</span></td><td id="docPrice">x402</td><td>Same body. Replies <span class="mono">402</span> with payment terms; pay and retry to receive the name and ENS transaction hashes.</td></tr>
+        <tr><td><span class="verb">GET</span> <span class="mono">/api/name/:label</span></td><td>Free</td><td>Reads a name's ENS records.</td></tr>
+        <tr><td><span class="verb">GET</span> <span class="mono">/api/stats</span></td><td>Free</td><td>Treasury, price, income, costs and the full ledger.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <span>Namesmith · built for ETHGlobal Agentic Markets · testnet only</span>
+    <span><a href="https://github.com/PremSahith/eth-sigil" target="_blank" rel="noopener">GitHub</a> · <a id="acctLink" target="_blank" rel="noopener">Treasury on HashScan</a></span>
+  </div>
+</footer>
+
 <script>
-const hbar = (t) => (Number(t) / 1e8).toFixed(2);
+const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-async function load() {
-  const s = await (await fetch('/api/stats')).json();
-  if (s.error) return;
-  balance.textContent = hbar(s.balance); income.textContent = hbar(s.income); costs.textContent = hbar(s.costs); price.textContent = hbar(s.price);
-  topic.textContent = s.topic; topic.href = `https://hashscan.io/testnet/topic/${s.topic}`;
-  account.textContent = s.account; account.href = `https://hashscan.io/testnet/account/${s.account}`;
-  names.innerHTML = s.names.map((n) => `<tr><td><a target="_blank" rel="noopener" href="https://sepolia.app.ens.domains/${encodeURIComponent(n)}">${esc(n)}</a></td></tr>`).join('') || '<tr><td>None yet</td></tr>';
-  ledger.innerHTML = s.entries.map((e) => `<tr><td>${esc(e.seq)}</td><td>${esc(e.ts?.slice(11, 19))}</td><td class="${esc(e.kind)}">${esc(e.kind)}</td><td>${esc(e.name || e.item)}</td>
-    <td>${e.unit === 'tinybar' ? hbar(e.amount) + ' HBAR' : esc(e.amount ?? '') + ' ' + esc(e.unit ?? '')}</td>
-    <td>${e.tx ? `<a target="_blank" rel="noopener" href="https://hashscan.io/testnet/transaction/${encodeURIComponent(e.tx)}">view</a>` : ''}</td></tr>`).join('');
+const hbar = (t) => (Number(t || 0) / 1e8).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const LABEL = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
+let S = { parent: 'namesmith.eth', price: '100000000', names: [], entries: [] };
+
+// Deterministic identicon so every agent gets a recognisable mark.
+function avatar(name) {
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const hue = h % 360, cells = [];
+  for (let i = 0; i < 15; i++) if ((h >> i) & 1) { const x = i % 3, y = Math.floor(i / 3); cells.push([x, y], [4 - x, y]); }
+  const rects = cells.map(([x, y]) => `<rect x="${x * 6 + 1}" y="${y * 6 + 1}" width="6" height="6"/>`).join('');
+  return `<svg class="avatar" viewBox="0 0 32 32" aria-hidden="true" style="background:hsl(${hue} 70% 95%)"><g fill="hsl(${hue} 60% 45%)">${rects}</g></svg>`;
 }
-load(); setInterval(load, 10000);
+const shortTx = (tx) => tx ? tx.replace(/^(.{10}).*(.{6})$/, '$1…$2') : '';
+
+async function loadStats() {
+  try {
+    const s = await (await fetch('/api/stats')).json();
+    if (s.error) throw new Error(s.error);
+    S = s;
+  } catch (e) { console.warn('stats', e); return; }
+  $('s-names').textContent = S.names.length; $('s-income').textContent = hbar(S.income); $('s-costs').textContent = hbar(S.costs);
+  $('s-balance').textContent = hbar(S.balance); $('s-price').textContent = hbar(S.price);
+  $('docPrice').textContent = `${hbar(S.price)} HBAR`;
+  for (const id of ['parent1', 'parent2']) $(id).textContent = '.' + S.parent;
+  $('topicLink').href = `https://hashscan.io/testnet/topic/${S.topic}`; $('acctLink').href = `https://hashscan.io/testnet/account/${S.account}`;
+  preview();
+
+  const names = [...new Set(S.names)];
+  $('chain').innerHTML = names.slice(0, 8).map((n, i) => (i ? '<div class="link" aria-hidden="true"></div>' : '') +
+    `<button class="blk" data-name="${esc(n)}" type="button"><div class="n">#${names.length - i}</div><div class="t">${esc(n)}</div><div class="h">issued identity</div></button>`).join('');
+  $('dir').innerHTML = names.length ? names.map((n) => `<button class="dcard" data-name="${esc(n)}" type="button" style="text-align:left;font:inherit">${avatar(n)}<div class="nm">${esc(n)}</div><div class="hint">Click to verify</div></button>`).join('')
+    : '<div class="empty">No names issued yet. Be the first.</div>';
+
+  $('led').innerHTML = S.entries.length ? S.entries.map((e) => {
+    const amount = e.unit === 'tinybar' ? `${e.kind === 'cost' ? '−' : '+'}${hbar(e.amount)} HBAR` : e.amount ? `${esc(e.amount)} ${esc(e.unit)}` : '';
+    const tx = e.tx ? `<a class="mono" target="_blank" rel="noopener" href="https://hashscan.io/testnet/transaction/${encodeURIComponent(e.tx)}">${esc(shortTx(e.tx))} ↗</a>` : '<span class="muted mono">-</span>';
+    return `<div class="lblk ${esc(e.kind)}"><span class="mono muted hide-s">#${esc(e.seq)}</span><span class="kind">${esc(e.kind)}</span>
+      <span>${esc(e.name || e.item)}<span class="hint hide-s"> · ${esc((e.ts || '').replace('T', ' ').slice(0, 19))}</span></span>
+      <span class="amt">${amount}</span><span class="hide-s">${tx}</span></div>`;
+  }).join('') : '<div class="empty">The ledger is empty.</div>';
+}
+
+// Live ID-card preview
+function preview() {
+  const l = $('label').value.trim().toLowerCase();
+  $('pv-name').textContent = (l || 'yourbot') + '.' + S.parent;
+  $('pv-ctx').textContent = $('desc').value.trim() || "Your agent's description appears here.";
+  $('pv-ek').textContent = `agent-endpoint[${$('proto').value}]`;
+  $('pv-url').textContent = $('url').value.trim() || 'https://…';
+  $('label-err').textContent = l && !LABEL.test(l) ? '3–32 chars: a–z, 0–9, hyphen (not at the start or end)' : '';
+}
+['label', 'desc', 'url', 'proto'].forEach((id) => $(id).addEventListener('input', preview));
+$('label').addEventListener('input', (e) => { e.target.value = e.target.value.toLowerCase(); });
+
+function body() {
+  return { label: $('label').value.trim(), description: $('desc').value.trim(), endpoints: { [$('proto').value]: $('url').value.trim() } };
+}
+
+function snippet(b, maxAmount) {
+  const json = JSON.stringify(b, null, 2).replace(/\n/g, '\n  ');
+  return {
+    js: `// npm i @x402/fetch @x402/hedera
+import { wrapFetchWithPayment, x402Client } from '@x402/fetch';
+import { ExactHederaScheme } from '@x402/hedera/exact/client';
+import { createClientHederaSigner, PrivateKey } from '@x402/hedera';
+
+const signer = createClientHederaSigner(
+  process.env.HEDERA_ACCOUNT_ID,
+  PrivateKey.fromStringECDSA(process.env.HEDERA_PRIVATE_KEY),
+  { network: 'hedera:testnet' },
+);
+const client = new x402Client()
+  .register('hedera:*', new ExactHederaScheme(signer))
+  .setSpendControls({ allowedAssets: [{ network: 'hedera:testnet', asset: '0.0.0', maxAmountPerPayment: '${maxAmount}' }] });
+
+const pay = wrapFetchWithPayment(fetch, client);
+const res = await pay('${location.origin}/register', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(${json}),
+});
+console.log(await res.json()); // { name, records, ensTxs }`,
+    curl: `# See the x402 payment terms (base64 JSON in the PAYMENT-REQUIRED header)
+curl -i -X POST ${location.origin}/register \\
+  -H 'content-type: application/json' \\
+  -d '${JSON.stringify(b).replace(/'/g, "'\\''")}'`,
+  };
+}
+
+$('form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const b = body(), r = $('result'), btn = $('checkBtn');
+  if (!LABEL.test(b.label)) { $('label-err').textContent = 'Enter a valid name first'; $('label').focus(); return; }
+  btn.disabled = true; btn.textContent = 'Checking… (pinging your endpoint)';
+  try {
+    const out = await (await fetch('/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json();
+    if (out.error) throw new Error(out.error);
+    if (!out.allow) {
+      r.className = 'result no'; $('pv-status').textContent = 'refused';
+      r.innerHTML = `<h3>Refused: no charge</h3><div>${esc(out.reason)}</div>`;
+    } else {
+      $('pv-status').textContent = 'approved';
+      const code = snippet(b, String(BigInt(out.price.amount) * 2n));
+      r.className = 'result ok';
+      r.innerHTML = `<h3>Approved: ${esc(b.label)}.${esc(S.parent)} costs ${hbar(out.price.amount)} HBAR</h3>
+        <div class="muted" style="font-size:13px">Run this from your agent. It pays over x402 and receives the name.</div>
+        <div class="steps"><span class="step"><b>1</b> POST /register</span><span class="step"><b>2</b> 402 → pay ${hbar(out.price.amount)} HBAR</span><span class="step"><b>3</b> ENS records written</span><span class="step"><b>4</b> logged on HCS</span></div>
+        <div class="code"><div class="bar" role="tablist"><button type="button" class="tab on" data-k="js" role="tab">JavaScript</button><button type="button" class="tab" data-k="curl" role="tab">curl</button><button type="button" class="copy">Copy</button></div><pre id="codepre"></pre></div>`;
+      const pre = r.querySelector('pre'); pre.textContent = code.js;
+      r.querySelectorAll('.tab').forEach((t) => t.onclick = () => { r.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t)); pre.textContent = code[t.dataset.k]; });
+      r.querySelector('.copy').onclick = async (e) => { await navigator.clipboard.writeText(pre.textContent); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy', 1500); };
+    }
+  } catch (e) {
+    r.className = 'result no'; r.innerHTML = `<h3>Something went wrong</h3><div>${esc(e.message)}</div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Check & get quote'; }
+});
+
+async function verify(label) {
+  label = label.replace(new RegExp('\\.' + S.parent.replace('.', '\\.') + '$'), '').trim().toLowerCase();
+  $('vlabel').value = label;
+  const box = $('vres');
+  if (!label) return;
+  box.innerHTML = '<div class="card muted">Reading ENS records from Sepolia…</div>';
+  try {
+    const out = await (await fetch('/api/name/' + encodeURIComponent(label))).json();
+    if (out.error) throw new Error(out.error);
+    if (!out.exists) { box.innerHTML = `<div class="card"><span class="badge no">not found</span><p style="margin:10px 0 0">${esc(out.name)} has no Namesmith records. It may be available. <a href="#get">Get it →</a></p></div>`; return; }
+    const rows = Object.entries(out.records).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${/^https:\/\//.test(v) ? `<a style="color:#c7d2fe" href="${esc(v)}" target="_blank" rel="noopener nofollow">${esc(v)}</a>` : esc(v)}</dd>`).join('');
+    box.innerHTML = `<div class="idcard"><div class="top"><span>Agent identity</span><span class="badge">✓ verified by Namesmith</span></div>
+      <div class="nm">${esc(out.name)}</div><dl>${rows}</dl>
+      <p style="margin:18px 0 0;font-size:12px"><a style="color:#a5b4fc" target="_blank" rel="noopener" href="https://sepolia.app.ens.domains/${encodeURIComponent(out.name)}">View on ENS app ↗</a></p></div>`;
+  } catch (e) { box.innerHTML = `<div class="card"><span class="badge no">error</span> ${esc(e.message)}</div>`; }
+}
+$('vform').addEventListener('submit', (e) => { e.preventDefault(); verify($('vlabel').value); });
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-name]');
+  if (el) { location.hash = '#verify'; verify(el.dataset.name); }
+});
+
+loadStats(); setInterval(loadStats, 15000);
 </script>
 </body>
 </html>
