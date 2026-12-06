@@ -54,6 +54,10 @@ async function buyInput(label) {
 
 // --- app ---
 const app = express();
+app.get('/assets/motion.js', (_req, res) =>
+  res.sendFile(new URL('../node_modules/framer-motion/dist/dom.js', import.meta.url).pathname));
+app.get(['/register', '/name/:label', '/explore', '/ledger', '/docs', '/about', '/verify', '/pricing', '/ownership', '/faq'], (_req, res) =>
+  res.sendFile(new URL('../public/index.html', import.meta.url).pathname));
 app.use(express.json({ limit: '16kb' }));
 app.use(express.static(new URL('../public', import.meta.url).pathname));
 
