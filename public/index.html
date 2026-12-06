@@ -450,9 +450,12 @@ $('form').addEventListener('submit', async (ev) => {
       r.innerHTML = `<h3>Approved: ${esc(b.label)}.${esc(S.parent)} costs ${hbar(out.price.amount)} HBAR</h3>
         <div class="muted" style="font-size:13px">Run this from your agent. It pays over x402 and receives the name.</div>
         <div class="steps"><span class="step"><b>1</b> POST /register</span><span class="step"><b>2</b> 402 → pay ${hbar(out.price.amount)} HBAR</span><span class="step"><b>3</b> ENS records written</span><span class="step"><b>4</b> logged on HCS</span></div>
-        <div class="code"><div class="bar" role="tablist"><button type="button" class="tab on" data-k="js" role="tab">JavaScript</button><button type="button" class="tab" data-k="curl" role="tab">curl</button><button type="button" class="copy">Copy</button></div><pre id="codepre"></pre></div>`;
+        <div class="code"><div class="bar" role="group" aria-label="Payment code format"><button type="button" class="tab on" data-k="js" aria-pressed="true">JavaScript</button><button type="button" class="tab" data-k="curl" aria-pressed="false">curl</button><button type="button" class="copy">Copy</button></div><pre id="codepre"></pre></div>`;
       const pre = r.querySelector('pre'); pre.textContent = code.js;
-      r.querySelectorAll('.tab').forEach((t) => t.onclick = () => { r.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t)); pre.textContent = code[t.dataset.k]; });
+      r.querySelectorAll('.tab').forEach((t) => t.onclick = () => { r.querySelectorAll('.tab').forEach((x) => {
+        x.classList.toggle('on', x === t);
+        x.setAttribute('aria-pressed', String(x === t));
+      }); pre.textContent = code[t.dataset.k]; });
       r.querySelector('.copy').onclick = async (e) => { await navigator.clipboard.writeText(pre.textContent); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy', 1500); };
     }
   } catch (e) {
