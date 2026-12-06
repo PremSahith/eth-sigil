@@ -328,7 +328,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const hbar = (t) => (Number(t || 0) / 1e8).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const hbar = (t) => (Number(t || 0) / 1e8).toLocaleString(undefined, { maximumFractionDigits: 8 });
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
 let S = { parent: 'namesmith.eth', price: null, names: [], entries: [] };
 
